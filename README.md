@@ -1,6 +1,6 @@
 # JPEG Decoder
 
-* R07944007 林良翰
+> **Archived / Coursework Project:** NTU Information Theory & Coding Techniques (ITCT) course project (Spring 2019). Preserved for historical reference and no longer actively maintained.
 
 ## Environment
 

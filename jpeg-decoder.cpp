@@ -4,6 +4,7 @@
  *  2019.4.17
  */
 
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -268,9 +269,19 @@ typedef uint8_t** qtable_t;
 qtable_t init_qtable() {
     qtable_t qtable = new uint8_t*[4];
     for (int i = 0; i < 4; i++) {
-        qtable[i] = new uint8_t[64];
+        qtable[i] = new uint8_t[64]();
     }
     return qtable;
+}
+
+void delete_qtable(qtable_t qtable) {
+    if (qtable == nullptr) {
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        delete[] qtable[i];
+    }
+    delete[] qtable;
 }
 
 void print_DQT(qtable_t qtable) {
@@ -384,7 +395,8 @@ bool process_SOF0(ifstream& jpegfile, sof_t& sof) {
     jpegfile.read(&c, 1);
     sof.N = to_uint(c) + 1; // id starts from 1 to 3, not from 0
 
-    sof.hvq = new hvq_t[sof.N];
+    delete[] sof.hvq;
+    sof.hvq = new hvq_t[sof.N]();
     sof.hmax = 0;
     sof.vmax = 0;
 
@@ -542,7 +554,8 @@ bool process_SOS(ifstream& jpegfile, sos_t& sos) {
         jpegfile.read(&c, 1); pointer++;
         sos.ns = to_uint(c);
 
-        sos.cda = new cda_t[sos.ns];
+        delete[] sos.cda;
+        sos.cda = new cda_t[sos.ns + 1]();
 
         /* information of color channels */
         for (unsigned int i = 0; i < sos.ns; i++) {
@@ -952,10 +965,10 @@ int main(int argc, char* argv[]) {
 
     /* initialize */
     qtable_t qtable = init_qtable();
-    sof_t sof;
+    sof_t sof = {};
     htable_t* htable = init_htable();
-    sos_t sos;
-    image_t rgb;
+    sos_t sos = {};
+    image_t rgb = nullptr;
 
     char c1, c2;
     bool eoi = false; // end of image
@@ -982,6 +995,10 @@ int main(int argc, char* argv[]) {
                     break;
                 
                 case SOS:
+                    if (rgb != nullptr) {
+                        delete_image(rgb, sos.ns, sof.Y, sof.X);
+                        rgb = nullptr;
+                    }
                     process_SOS(jpegfile, sos);
                     if (debug) {
                         print_DQT(qtable);
@@ -1005,7 +1022,16 @@ int main(int argc, char* argv[]) {
     jpegfile.close();
 
     /* output bitmap */
-    to_bitmap(filename, rgb, sof);
+    if (rgb != nullptr) {
+        to_bitmap(filename, rgb, sof);
+        delete_image(rgb, sos.ns, sof.Y, sof.X);
+    }
+
+    /* free allocated tables */
+    delete[] sos.cda;
+    delete[] sof.hvq;
+    delete[] htable;
+    delete_qtable(qtable);
 
     return 0;
 }
